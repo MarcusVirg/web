@@ -1,0 +1,150 @@
+import { z } from 'zod'
+import { AddComment, DeleteComment, GetComments } from './comments/commands'
+import type { CommentAggregate } from './comments/types'
+
+const JSON_HEADERS = {
+	'Cache-Control': 'no-store',
+	'Content-Type': 'application/json; charset=utf-8'
+}
+
+class HttpError extends Error {
+	constructor(
+		readonly status: number,
+		message: string
+	) {
+		super(message)
+	}
+}
+
+function json(data: unknown, status = 200, extraHeaders?: HeadersInit) {
+	return Response.json(data, {
+		status,
+		headers: { ...JSON_HEADERS, ...extraHeaders }
+	})
+}
+
+function errorResponse(error: unknown) {
+	if (error instanceof z.ZodError) return json(error.issues, 400)
+	if (error instanceof SyntaxError) return json({ error: 'Invalid JSON body' }, 400)
+	if (error instanceof HttpError) return json({ error: error.message }, error.status)
+
+	console.error(error)
+	return json({ error: 'Something went wrong, please try again later.' }, 500)
+}
+
+async function getComments(request: Request, env: Env) {
+	const url = new URL(request.url)
+	const command = GetComments.parse({ blogId: url.searchParams.get('blogId') })
+	const query = await env.DB.prepare(
+		`SELECT
+			blog_id AS blogId,
+			id AS commentId,
+			author,
+			comment,
+			created_at AS timestamp
+		FROM comments
+		WHERE blog_id = ? AND deleted_at IS NULL
+		ORDER BY created_at DESC, id DESC`
+	)
+		.bind(command.blogId)
+		.all<CommentAggregate>()
+
+	return json(query.results)
+}
+
+async function enforceRateLimit(request: Request, env: Env) {
+	const identifier = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+	const { success } = await env.COMMENT_RATE_LIMITER.limit({ key: identifier })
+
+	if (!success) {
+		throw new HttpError(429, 'Too many requests, please try again later.')
+	}
+}
+
+async function addComment(request: Request, env: Env) {
+	await enforceRateLimit(request, env)
+	const command = AddComment.parse(await request.json())
+	const createdAt = new Date().toISOString()
+	const comment = await env.DB.prepare(
+		`INSERT INTO comments (blog_id, author, comment, created_at)
+		VALUES (?, ?, ?, ?)
+		RETURNING
+			blog_id AS blogId,
+			id AS commentId,
+			author,
+			comment,
+			created_at AS timestamp`
+	)
+		.bind(command.blogId, command.author, command.comment, createdAt)
+		.first<CommentAggregate>()
+
+	if (!comment) throw new Error('D1 did not return the created comment')
+
+	return json(comment, 201)
+}
+
+async function deleteComment(request: Request, env: Env, commentId: string) {
+	const authorization = request.headers.get('Authorization')
+	if (
+		!env.COMMENT_ADMIN_TOKEN ||
+		authorization !== `Bearer ${env.COMMENT_ADMIN_TOKEN}`
+	) {
+		throw new HttpError(401, 'Unauthorized')
+	}
+
+	const url = new URL(request.url)
+	const command = DeleteComment.parse({
+		blogId: url.searchParams.get('blogId'),
+		commentId
+	})
+	const deletedAt = new Date().toISOString()
+	const result = await env.DB.prepare(
+		`UPDATE comments
+		SET deleted_at = ?
+		WHERE id = ? AND blog_id = ? AND deleted_at IS NULL
+		RETURNING id`
+	)
+		.bind(deletedAt, command.commentId, command.blogId)
+		.first<{ id: number }>()
+
+	if (!result) throw new HttpError(404, 'Comment not found')
+	return json({ blogId: command.blogId, commentId: result.id, deletedAt })
+}
+
+async function handleApi(request: Request, env: Env) {
+	const url = new URL(request.url)
+
+	if (url.pathname === '/api/comments') {
+		if (request.method === 'GET') return getComments(request, env)
+		if (request.method === 'POST') return addComment(request, env)
+		if (request.method === 'OPTIONS') return new Response(null, { status: 204 })
+		return json({ error: 'Method not allowed' }, 405, {
+			Allow: 'GET, POST, OPTIONS'
+		})
+	}
+
+	const deleteMatch = url.pathname.match(/^\/api\/comments\/(\d+)$/)
+	if (deleteMatch) {
+		if (request.method === 'DELETE') {
+			return deleteComment(request, env, deleteMatch[1])
+		}
+		return json({ error: 'Method not allowed' }, 405, { Allow: 'DELETE' })
+	}
+
+	return json({ error: 'Not found' }, 404)
+}
+
+export default {
+	async fetch(request, env) {
+		try {
+			const url = new URL(request.url)
+			if (url.pathname.startsWith('/api/')) {
+				return await handleApi(request, env)
+			}
+
+			return env.ASSETS.fetch(request)
+		} catch (error) {
+			return errorResponse(error)
+		}
+	}
+} satisfies ExportedHandler<Env>

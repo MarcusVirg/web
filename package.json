@@ -10,15 +10,25 @@
 		"archive:dev": "npm run --workspace sites/archive dev",
 		"archive:build": "npm run --workspace sites/archive build",
 		"archive:preview": "npm run --workspace sites/archive preview",
-		"home:dev": "npm run --workspace sites/home dev",
-		"home:build": "npm run --workspace sites/home build",
-		"home:preview": "npm run --workspace sites/home preview"
+		"personal-web:dev": "npm run --workspace sites/personal-web dev",
+		"personal-web:build": "npm run --workspace sites/personal-web build",
+		"personal-web:preview": "npm run --workspace sites/personal-web preview",
+		"personal-web:cloudflare:dev": "npm run --workspace sites/personal-web cloudflare:dev",
+		"personal-web:cloudflare:dry-run": "npm run --workspace sites/personal-web cloudflare:dry-run",
+		"personal-web:cloudflare:deploy": "npm run --workspace sites/personal-web cloudflare:deploy",
+		"personal-web:typecheck": "npm run --workspace sites/personal-web typecheck",
+		"personal-web:lint": "npm run --workspace sites/personal-web lint",
+		"personal-web:lint:fix": "npm run --workspace sites/personal-web lint:fix",
+		"personal-web:format": "npm run --workspace sites/personal-web format",
+		"personal-web:format:check": "npm run --workspace sites/personal-web format:check",
+		"personal-web:check": "npm run --workspace sites/personal-web check",
+		"personal-web:cloudflare:types": "npm run --workspace sites/personal-web cloudflare:types"
 	},
 	"devDependencies": {
-		"prettier": "^3.4.2",
+		"@astrojs/compiler-rs": "^0.5.3",
+		"oxfmt": "^0.81.0",
+		"oxlint": "^1.96.0",
 		"typescript": "^5.7.2"
 	},
-	"overrides": {
-		"esrap": "~1.2.0"
-	}
+	"overrides": {}
 }

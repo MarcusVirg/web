@@ -1,0 +1,185 @@
+name: Personal website
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-web-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ASTRO_TELEMETRY_DISABLED: '1'
+  WRANGLER_SEND_METRICS: 'false'
+  NO_COLOR: '1'
+
+jobs:
+  check:
+    name: Quality checks and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Generate Worker types
+        run: npm run personal-web:cloudflare:types
+      - name: Typecheck
+        run: npm run personal-web:typecheck
+      - name: Lint
+        run: npm run personal-web:lint
+      - name: Check formatting
+        run: npm run personal-web:format:check
+      - name: Build
+        run: npm run personal-web:build
+      - name: Validate Worker bundle
+        working-directory: sites/personal-web
+        run: npx --no-install wrangler deploy --dry-run --outdir .wrangler/dry-run --experimental-provision=false --experimental-auto-create=false
+      - name: Save build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: personal-web-dist
+          path: sites/personal-web/dist/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+
+  preview:
+    name: Worker preview
+    needs: check
+    # Fork PRs have no deployment credentials; same-repository PRs are trusted.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: preview
+      url: ${{ steps.upload.outputs.url }}
+    outputs:
+      url: ${{ steps.upload.outputs.url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: personal-web-dist
+          path: sites/personal-web/dist/
+      - name: Upload preview version (no production deployment)
+        id: upload
+        working-directory: sites/personal-web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the preview environment account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Set the preview environment API token}"
+          npx --no-install wrangler versions upload \
+            --preview-alias "pr-$PR_NUMBER" \
+            --experimental-provision=false --experimental-auto-create=false \
+            | tee "$RUNNER_TEMP/wrangler-preview.log"
+          url=$(sed -n 's/^Version Preview Alias URL: //p' "$RUNNER_TEMP/wrangler-preview.log" | tail -1)
+          if [[ ! "$url" =~ ^https://pr-"$PR_NUMBER"-personal-web\.[a-z0-9-]+\.workers\.dev/?$ ]]; then
+            echo "::error::Wrangler did not return the expected preview alias URL"
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "[Open preview]($url)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke-test preview
+        working-directory: sites/personal-web
+        env:
+          PREVIEW_URL: ${{ steps.upload.outputs.url }}
+        run: bash scripts/smoke-test.sh "$PREVIEW_URL"
+
+  preview-link:
+    name: Publish PR preview link
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          PREVIEW_URL: ${{ needs.preview.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- personal-web-preview -->'
+            const body = [
+              marker,
+              '### Cloudflare Worker preview',
+              '[Open the preview](' + process.env.PREVIEW_URL + ')',
+              '',
+              'This preview shares the production D1 database; avoid submitting test comments.'
+            ].join('\n')
+            const issue_number = context.issue.number
+            const params = { ...context.repo, issue_number }
+            const comments = await github.paginate(github.rest.issues.listComments, params)
+            const existing = comments.find(comment =>
+              comment.user.login === 'github-actions[bot]' &&
+              comment.body.includes(marker)
+            )
+            if (existing) {
+              await github.rest.issues.updateComment({
+                ...context.repo, comment_id: existing.id, body
+              })
+            } else {
+              await github.rest.issues.createComment({ ...params, body })
+            }
+
+  production:
+    name: Production deployment
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://marcusv.me
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: personal-web-dist
+          path: sites/personal-web/dist/
+      - name: Apply D1 migrations and deploy
+        working-directory: sites/personal-web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the production environment account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Set the production environment API token}"
+          npx --no-install wrangler d1 migrations apply DB --remote
+          npx --no-install wrangler deploy --experimental-provision=false --experimental-auto-create=false
+      - name: Smoke-test production
+        working-directory: sites/personal-web
+        run: bash scripts/smoke-test.sh https://marcusv.me --production

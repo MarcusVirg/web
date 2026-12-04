@@ -1,0 +1,24 @@
+{
+	"$schema": "../../node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"tabWidth": 2,
+	"semi": false,
+	"singleQuote": true,
+	"arrowParens": "always",
+	"trailingComma": "none",
+	"printWidth": 85,
+	"sortPackageJson": false,
+	"astro": true,
+	"svelte": {
+		"sortOrder": "scripts-markup-styles-options"
+	},
+	"ignorePatterns": [
+		"node_modules/",
+		"dist/",
+		".astro/",
+		".wrangler/",
+		"worker-configuration.d.ts",
+		"src/content/**/*.md",
+		"src/content/**/*.mdx"
+	]
+}
