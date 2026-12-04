@@ -24,13 +24,31 @@ jobs:
     name: Quality checks and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      personal-web-changed: ${{ steps.changes.outputs.changed }}
+      node-version: ${{ steps.node.outputs.node-version }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Detect personal website changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          changed=$(bash .github/scripts/personal-web-changed.sh "$EVENT" "$BASE_SHA" "$HEAD_SHA")
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "Personal website changed: $changed" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v6
+        id: node
         with:
-          node-version: '24'
+          # Resolve the latest stable release published by setup-node.
+          node-version: "*"
+          check-latest: true
           cache: npm
       - run: npm ci
       - name: Generate Worker types
@@ -47,6 +65,7 @@ jobs:
         working-directory: sites/personal-web
         run: npx --no-install wrangler deploy --dry-run --outdir .wrangler/dry-run --experimental-provision=false --experimental-auto-create=false
       - name: Save build output
+        if: steps.changes.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: personal-web-dist
@@ -59,7 +78,7 @@ jobs:
     name: Worker preview
     needs: check
     # Fork PRs have no deployment credentials; same-repository PRs are trusted.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: needs.check.outputs.personal-web-changed == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -73,7 +92,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: ${{ needs.check.outputs.node-version }}
           cache: npm
       - run: npm ci
       - uses: actions/download-artifact@v4
@@ -149,7 +168,7 @@ jobs:
   production:
     name: Production deployment
     needs: check
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: needs.check.outputs.personal-web-changed == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -161,7 +180,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: ${{ needs.check.outputs.node-version }}
           cache: npm
       - run: npm ci
       - uses: actions/download-artifact@v4
@@ -180,6 +199,20 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Set the production environment API token}"
           npx --no-install wrangler d1 migrations apply DB --remote
           npx --no-install wrangler deploy --experimental-provision=false --experimental-auto-create=false
+
+  production-smoke:
+    name: Production smoke tests
+    needs: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: personal-web-dist
+          path: sites/personal-web/dist/
       - name: Smoke-test production
         working-directory: sites/personal-web
         run: bash scripts/smoke-test.sh https://marcusv.me --production
