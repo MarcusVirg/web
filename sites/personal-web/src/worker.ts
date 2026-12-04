@@ -138,11 +138,6 @@ export default {
 	async fetch(request, env) {
 		try {
 			const url = new URL(request.url)
-			if (url.hostname === 'www.marcusv.me') {
-				url.hostname = 'marcusv.me'
-				return Response.redirect(url, 308)
-			}
-
 			if (url.pathname.startsWith('/api/')) {
 				return await handleApi(request, env)
 			}

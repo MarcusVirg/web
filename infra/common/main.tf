@@ -104,3 +104,29 @@ resource "cloudflare_r2_bucket_lifecycle" "terraform_backups" {
     }
   }]
 }
+
+# Redirect at the edge before either Worker code or static assets are served.
+resource "cloudflare_ruleset" "www_redirect" {
+  zone_id     = cloudflare_zone.primary.id
+  name        = "Canonical personal website hostname"
+  description = "Redirect www to the apex, preserving the path and query"
+  kind        = "zone"
+  phase       = "http_request_dynamic_redirect"
+
+  rules = [{
+    ref         = "www_to_apex"
+    description = "Redirect www to apex"
+    expression  = "http.host eq \"www.${var.domain}\""
+    action      = "redirect"
+    enabled     = true
+    action_parameters = {
+      from_value = {
+        status_code           = 308
+        preserve_query_string = true
+        target_url = {
+          expression = "concat(\"https://${var.domain}\", http.request.uri.path)"
+        }
+      }
+    }
+  }]
+}

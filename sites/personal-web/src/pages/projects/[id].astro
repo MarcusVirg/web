@@ -36,9 +36,7 @@ const { Content } = await render(project)
 			</div>
 			<Categories categories={project.data.categories} />
 			<div class="mt-8 flex items-center space-x-4">
-				<div
-					class="relative h-11 w-11 flex items-center overflow-hidden justify-center rounded-full bg-zinc-800 shadow-md shadow-zinc-800/5 border border-zinc-700/50"
-				>
+				<div class="relative h-11 w-11 flex items-center overflow-hidden justify-center rounded-full bg-zinc-800 shadow-md shadow-zinc-800/5 border border-zinc-700/50">
 					<Image
 						src={project.data.logo || placeholderLogo}
 						alt={`Logo for ${project.data.title}`}
@@ -48,26 +46,22 @@ const { Content } = await render(project)
 						class="h-8 w-8 object-cover text-transparent"
 					/>
 				</div>
-				{
-					project.data.website && (
-						<a
-							class="group cursor-pointer flex items-center space-x-4"
-							href={project.data.website}
-						>
-							<IconContainer iconName="planet" />
-						</a>
-					)
-				}
-				{
-					project.data.github && (
-						<a
-							class="group cursor-pointer flex items-center space-x-4"
-							href={project.data.github}
-						>
-							<IconContainer iconName="logo-github" />
-						</a>
-					)
-				}
+				{project.data.website && (
+					<a
+						class="group cursor-pointer flex items-center space-x-4"
+						href={project.data.website}
+					>
+						<IconContainer iconName="planet" />
+					</a>
+				)}
+				{project.data.github && (
+					<a
+						class="group cursor-pointer flex items-center space-x-4"
+						href={project.data.github}
+					>
+						<IconContainer iconName="logo-github" />
+					</a>
+				)}
 			</div>
 		</div>
 		<Content slot="content" />
