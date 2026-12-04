@@ -54,33 +54,14 @@ async function getComments(request: Request, env: Env) {
 
 async function enforceRateLimit(request: Request, env: Env) {
 	const identifier = request.headers.get('CF-Connecting-IP') ?? 'unknown'
-	const windowStart = Math.floor(Date.now() / 60_000) * 60
-	const result = await env.DB.prepare(
-		`INSERT INTO rate_limits (identifier, window_start, request_count)
-		VALUES (?, ?, 1)
-		ON CONFLICT (identifier, window_start)
-		DO UPDATE SET request_count = request_count + 1
-		RETURNING request_count`
-	)
-		.bind(identifier, windowStart)
-		.first<{ request_count: number }>()
+	const { success } = await env.COMMENT_RATE_LIMITER.limit({ key: identifier })
 
-	if (!result || result.request_count > 2) {
+	if (!success) {
 		throw new HttpError(429, 'Too many requests, please try again later.')
 	}
 }
 
-async function addComment(request: Request, env: Env, context: ExecutionContext) {
-	const flag = await env.DB.prepare(
-		'SELECT enabled FROM feature_flags WHERE key = ?'
-	)
-		.bind('add-comment')
-		.first<{ enabled: number }>()
-
-	if (flag?.enabled !== 1) {
-		throw new HttpError(403, 'This feature is not available right now.')
-	}
-
+async function addComment(request: Request, env: Env) {
 	await enforceRateLimit(request, env)
 	const command = AddComment.parse(await request.json())
 	const createdAt = new Date().toISOString()
@@ -98,13 +79,6 @@ async function addComment(request: Request, env: Env, context: ExecutionContext)
 		.first<CommentAggregate>()
 
 	if (!comment) throw new Error('D1 did not return the created comment')
-
-	const currentWindow = Math.floor(Date.now() / 60_000) * 60
-	context.waitUntil(
-		env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?')
-			.bind(currentWindow - 3600)
-			.run()
-	)
 
 	return json(comment, 201)
 }
@@ -137,12 +111,12 @@ async function deleteComment(request: Request, env: Env, commentId: string) {
 	return json({ blogId: command.blogId, commentId: result.id, deletedAt })
 }
 
-async function handleApi(request: Request, env: Env, context: ExecutionContext) {
+async function handleApi(request: Request, env: Env) {
 	const url = new URL(request.url)
 
 	if (url.pathname === '/api/comments') {
 		if (request.method === 'GET') return getComments(request, env)
-		if (request.method === 'POST') return addComment(request, env, context)
+		if (request.method === 'POST') return addComment(request, env)
 		if (request.method === 'OPTIONS') return new Response(null, { status: 204 })
 		return json({ error: 'Method not allowed' }, 405, {
 			Allow: 'GET, POST, OPTIONS'
@@ -161,7 +135,7 @@ async function handleApi(request: Request, env: Env, context: ExecutionContext) 
 }
 
 export default {
-	async fetch(request, env, context) {
+	async fetch(request, env) {
 		try {
 			const url = new URL(request.url)
 			if (url.hostname === 'www.marcusv.me') {
@@ -170,7 +144,7 @@ export default {
 			}
 
 			if (url.pathname.startsWith('/api/')) {
-				return await handleApi(request, env, context)
+				return await handleApi(request, env)
 			}
 
 			return env.ASSETS.fetch(request)

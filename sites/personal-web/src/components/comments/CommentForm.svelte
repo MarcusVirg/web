@@ -15,11 +15,11 @@
 		formErrors = {}
 		const errors: Record<string, string> = {}
 		if (!comment.author) errors.author = 'Author is required'
-		if (comment.author.length > 50)
-			errors.author = 'Your name must be less than 50 characters'
+		if (comment.author.length > 128)
+			errors.author = 'Your name must be 128 characters or fewer'
 		if (!comment.comment) errors.comment = 'Comment is required'
-		if (comment.comment.length > 3000)
-			errors.comment = 'Your comment must be less than 3000 characters'
+		if (comment.comment.length > 10000)
+			errors.comment = 'Your comment must be 10,000 characters or fewer'
 
 		if (Object.keys(errors).length) {
 			formErrors = errors
