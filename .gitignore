@@ -14,6 +14,5 @@ backend.hcl
 
 # Cloudflare generated configuration and local secrets
 sites/home/.wrangler/
-sites/home/wrangler.generated.jsonc
 sites/home/.dev.vars*
 sites/home/.env.production

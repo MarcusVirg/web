@@ -14,7 +14,8 @@
 		{
 			"binding": "DB",
 			"database_name": "marcusv-home",
-			"database_id": "__D1_DATABASE_ID__",
+			// Replace with the actual D1 UUID from Terraform before deploying remotely.
+			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations"
 		}
 	],

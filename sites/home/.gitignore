@@ -5,7 +5,6 @@ dist/
 .astro/
 .netlify/
 .wrangler/
-wrangler.generated.jsonc
 
 # dependencies
 node_modules/

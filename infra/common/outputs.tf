@@ -15,5 +15,5 @@ output "name_servers" {
 
 output "state_bucket_name" {
   description = "R2 bucket containing Terraform state."
-  value       = cloudflare_r2_bucket.terraform_state.name
+  value       = data.cloudflare_r2_bucket.terraform_state.name
 }

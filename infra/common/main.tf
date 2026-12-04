@@ -42,20 +42,25 @@ resource "cloudflare_zone_setting" "minimum_tls" {
   value      = "1.3"
 }
 
-resource "cloudflare_r2_bucket" "terraform_state" {
-  account_id    = var.cloudflare_account_id
-  name          = var.state_bucket_name
-  location      = "enam"
-  storage_class = "Standard"
+# The state bucket already exists. Keep its lifecycle independent of the
+# Terraform roots whose state it stores.
+data "cloudflare_r2_bucket" "terraform_state" {
+  account_id  = var.cloudflare_account_id
+  bucket_name = var.state_bucket_name
+}
+
+# If an earlier version managed this bucket, forget it without deleting it.
+removed {
+  from = cloudflare_r2_bucket.terraform_state
 
   lifecycle {
-    prevent_destroy = true
+    destroy = false
   }
 }
 
 resource "cloudflare_r2_bucket_lock" "terraform_backups" {
   account_id  = var.cloudflare_account_id
-  bucket_name = cloudflare_r2_bucket.terraform_state.name
+  bucket_name = data.cloudflare_r2_bucket.terraform_state.name
 
   rules = [{
     id      = "Retain Terraform state backups for 30 days"
@@ -70,7 +75,7 @@ resource "cloudflare_r2_bucket_lock" "terraform_backups" {
 
 resource "cloudflare_r2_bucket_lifecycle" "terraform_backups" {
   account_id  = var.cloudflare_account_id
-  bucket_name = cloudflare_r2_bucket.terraform_state.name
+  bucket_name = data.cloudflare_r2_bucket.terraform_state.name
 
   rules = [{
     id      = "Delete Terraform state backups after 90 days"
