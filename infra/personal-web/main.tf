@@ -14,6 +14,11 @@ resource "cloudflare_worker" "personal_web" {
   name       = var.worker_name
   tags       = ["managed-by:terraform", "project:personal-web"]
 
+  subdomain = {
+    enabled          = false
+    previews_enabled = true
+  }
+
   observability = {
     enabled            = true
     head_sampling_rate = 1
