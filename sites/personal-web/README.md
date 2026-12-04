@@ -35,11 +35,21 @@ The `Personal website` workflow checks and builds every pull request targeting
 `main` and every push to `main`. Trusted pull requests from this repository
 upload a Worker version with a stable `pr-<number>` preview alias and update
 a PR comment with the URL. Fork pull requests run the quality checks only.
+Preview uploads and automatic production deployments run only if the event
+changes a file under `sites/personal-web/`. Quality checks still run for every
+event so the required status check is always reported. A manual workflow
+dispatch on `main` explicitly requests a production redeployment.
+
+The quality job selects the latest stable Node.js version available through
+`actions/setup-node`; deployment jobs reuse the version it resolved.
 
 Preview versions share the production D1 database, rate limiter, and Worker
 secret. Only trusted code should receive preview deployment credentials.
 Preview jobs never apply D1 migrations or activate a version for production.
-Smoke tests use read-only requests.
+Smoke tests use read-only requests. Production smoke tests run as a separate
+job after deployment, so they cannot obscure whether the deployment succeeded.
+They report HTTP status codes and Cloudflare Ray IDs and challenge headers.
+Bot challenges remain visible as failures; they are not bypassed.
 
 Configure the following in GitHub **Settings → Environments** before enabling
 deployments:
