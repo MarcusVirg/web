@@ -1,4 +1,6 @@
 data "cloudflare_zone" "primary" {
+  count = var.custom_domains_enabled ? 1 : 0
+
   filter = {
     account = {
       id = var.cloudflare_account_id
@@ -7,10 +9,10 @@ data "cloudflare_zone" "primary" {
   }
 }
 
-resource "cloudflare_worker" "home" {
+resource "cloudflare_worker" "personal_web" {
   account_id = var.cloudflare_account_id
   name       = var.worker_name
-  tags       = ["managed-by:terraform", "project:home"]
+  tags       = ["managed-by:terraform", "project:personal-web"]
 
   observability = {
     enabled            = true
@@ -26,7 +28,7 @@ resource "cloudflare_worker" "home" {
 
 resource "cloudflare_d1_database" "comments" {
   account_id            = var.cloudflare_account_id
-  name                  = "marcusv-home"
+  name                  = "personal-web"
   primary_location_hint = "enam"
   read_replication = {
     mode = "disabled"
@@ -37,11 +39,11 @@ resource "cloudflare_d1_database" "comments" {
   }
 }
 
-resource "cloudflare_workers_custom_domain" "home" {
+resource "cloudflare_workers_custom_domain" "personal_web" {
   for_each = var.custom_domains_enabled ? toset([var.domain, "www.${var.domain}"]) : toset([])
 
   account_id = var.cloudflare_account_id
   hostname   = each.value
-  service    = cloudflare_worker.home.name
-  zone_id    = data.cloudflare_zone.primary.id
+  service    = cloudflare_worker.personal_web.name
+  zone_id    = data.cloudflare_zone.primary[0].id
 }

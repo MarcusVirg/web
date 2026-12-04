@@ -1,5 +1,5 @@
 variable "cloudflare_account_id" {
-  description = "Cloudflare account that owns the home site resources."
+  description = "Cloudflare account that owns the personal-web site resources."
   type        = string
 
   validation {
@@ -9,7 +9,7 @@ variable "cloudflare_account_id" {
 }
 
 variable "domain" {
-  description = "Production domain for the home site."
+  description = "Production domain for the personal-web site."
   type        = string
   default     = "marcusv.me"
 }
@@ -17,7 +17,7 @@ variable "domain" {
 variable "worker_name" {
   description = "Stable name shared by Terraform and Wrangler."
   type        = string
-  default     = "marcusv-home"
+  default     = "personal-web"
 }
 
 variable "custom_domains_enabled" {

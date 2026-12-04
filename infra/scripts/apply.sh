@@ -3,15 +3,15 @@
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
-	echo "Usage: $0 <common|home> <saved-plan>" >&2
+	echo "Usage: $0 <common|personal-web> <saved-plan>" >&2
 	exit 64
 fi
 
 stack="$1"
 case "$stack" in
-	common | home) ;;
+	common | personal-web) ;;
 	*)
-		echo "Stack must be common or home." >&2
+		echo "Stack must be common or personal-web." >&2
 		exit 64
 		;;
 esac

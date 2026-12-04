@@ -1,5 +1,5 @@
 bucket = "infra"
-key    = "states/home.tfstate"
+key    = "states/personal-web.tfstate"
 region = "auto"
 
 endpoints = {

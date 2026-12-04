@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	"name": "marcusv-home",
+	"name": "personal-web",
 	"main": "src/worker.ts",
 	"compatibility_date": "2026-07-19",
 	"workers_dev": false,
@@ -13,9 +13,8 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "marcusv-home",
-			// Replace with the actual D1 UUID from Terraform before deploying remotely.
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_name": "personal-web",
+			"database_id": "1bf23bad-93e7-43ca-82ef-4aa10164def6",
 			"migrations_dir": "migrations"
 		}
 	],

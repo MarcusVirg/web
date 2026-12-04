@@ -13,6 +13,6 @@ node_modules
 backend.hcl
 
 # Cloudflare generated configuration and local secrets
-sites/home/.wrangler/
-sites/home/.dev.vars*
-sites/home/.env.production
+sites/personal-web/.wrangler/
+sites/personal-web/.dev.vars*
+sites/personal-web/.env.production

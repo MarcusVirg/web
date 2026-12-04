@@ -77,7 +77,20 @@ resource "cloudflare_r2_bucket_lifecycle" "terraform_backups" {
   account_id  = var.cloudflare_account_id
   bucket_name = data.cloudflare_r2_bucket.terraform_state.name
 
+  # Preserve the bucket's existing default lifecycle rule.
   rules = [{
+    id      = "Default Multipart Abort Rule"
+    enabled = true
+    conditions = {
+      prefix = ""
+    }
+    abort_multipart_uploads_transition = {
+      condition = {
+        type    = "Age"
+        max_age = 604800
+      }
+    }
+    }, {
     id      = "Delete Terraform state backups after 90 days"
     enabled = true
     conditions = {

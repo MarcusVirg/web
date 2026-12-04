@@ -10,12 +10,12 @@
 		"archive:dev": "npm run --workspace sites/archive dev",
 		"archive:build": "npm run --workspace sites/archive build",
 		"archive:preview": "npm run --workspace sites/archive preview",
-		"home:dev": "npm run --workspace sites/home dev",
-		"home:build": "npm run --workspace sites/home build",
-		"home:preview": "npm run --workspace sites/home preview",
-		"home:cloudflare:dev": "npm run --workspace sites/home cloudflare:dev",
-		"home:cloudflare:dry-run": "npm run --workspace sites/home cloudflare:dry-run",
-		"home:cloudflare:deploy": "npm run --workspace sites/home cloudflare:deploy"
+		"personal-web:dev": "npm run --workspace sites/personal-web dev",
+		"personal-web:build": "npm run --workspace sites/personal-web build",
+		"personal-web:preview": "npm run --workspace sites/personal-web preview",
+		"personal-web:cloudflare:dev": "npm run --workspace sites/personal-web cloudflare:dev",
+		"personal-web:cloudflare:dry-run": "npm run --workspace sites/personal-web cloudflare:dry-run",
+		"personal-web:cloudflare:deploy": "npm run --workspace sites/personal-web cloudflare:deploy"
 	},
 	"devDependencies": {
 		"prettier": "^3.4.2",
